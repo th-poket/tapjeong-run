@@ -487,9 +487,16 @@ function beginCount(){clearWorld();placeGrid();clock=0;cdT=3.2;state='count';res
 function startSolo(){mode='solo';buildRace(soloRoster(),0);beginCount()}
 function newCode(){const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
 function noPeer(){showMsg('접속 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.',true)}
+/* TURN 중계 서버: 휴대폰끼리 직접 연결이 막힐 때 대신 전달해 준다. Metered 대시보드의 credentials 주소를 넣는다. 비어 있으면 PeerJS 기본값 사용 */
+const TURN_URL='https://tapjeongrun.metered.live/api/v1/turn/credentials?apiKey=8f4b5459d68b3c97efd888927c2fb784d195';
+let iceCache=null;
+async function peerOpts(){if(!TURN_URL)return{};
+if(!iceCache){try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),5000);const r=await fetch(TURN_URL,{signal:ctl.signal});clearTimeout(to);
+const list=await r.json();if(Array.isArray(list)&&list.length)iceCache=[{urls:'stun:stun.l.google.com:19302'},...list]}catch(e){}}
+return iceCache?{config:{iceServers:iceCache}}:{}}
 function sendLobby(back){const m={t:'lobby',players:lobby.map(p=>p.name),code,laps:LAPS,back:back?1:0};for(const p of lobby)if(p.conn&&p.conn.open){try{p.conn.send(m)}catch(e){}}}
-function startHost(){mode='host';if(!window.Peer)return noPeer();code=newCode();showMsg('방 만드는 중…');
-peer=new Peer(PRE+code);
+async function startHost(){mode='host';if(!window.Peer)return noPeer();code=newCode();showMsg('방 만드는 중…');
+peer=new Peer(PRE+code,await peerOpts());
 peer.on('open',()=>{lobby=[{id:'host',name:myName,conn:null}];state='lobby';showLobby()});
 peer.on('connection',c=>{c.on('data',d=>hostData(c,d));c.on('close',()=>hostLeave(c));c.on('error',()=>hostLeave(c))});
 peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();startHost()}else if(screen==='msg')showMsg('방을 만들지 못했어요 ('+e.type+'). 잠시 후 다시 해 주세요.',true)});
@@ -513,10 +520,11 @@ buildRace(roster,0);beginCount();
 const pr=pubRoster();for(const r of rs)if(r.conn&&r.conn.open)r.conn.send({t:'go',roster:pr,me:r.i,laps:LAPS});
 for(const p of lobby)if(p.conn&&p.conn.open&&!rs.find(r=>r.conn===p.conn))p.conn.send({t:'go',roster:pr,me:-1,laps:LAPS})}
 function goLobby(){state='lobby';clearWorld();sendLobby(true);showLobby()}
-function startJoin(c){mode='client';code=c;if(!window.Peer)return noPeer();showMsg('방에 연결하는 중…');
-peer=new Peer();
-const fail=()=>showMsg('방을 찾을 수 없어요. 방장이 방을 닫았거나 링크가 잘못됐을 수 있어요.',true);
-peer.on('open',()=>{hostConn=peer.connect(PRE+code,{reliable:true});const to=setTimeout(()=>{if(!hostConn.open)fail()},15000);
+async function startJoin(c){mode='client';code=c;if(!window.Peer)return noPeer();showMsg('방에 연결하는 중…');
+peer=new Peer(await peerOpts());
+const fail=()=>showMsg('방을 찾을 수 없어요. 방장 화면이 켜져 있는지, 링크가 맞는지 확인해 주세요.',true);
+const blocked=()=>showMsg('방장과 연결하지 못했어요. 와이파이와 LTE를 바꿔서 다시 해 보세요.',true);
+peer.on('open',()=>{hostConn=peer.connect(PRE+code,{reliable:true});const to=setTimeout(()=>{if(!hostConn.open)blocked()},15000);
 hostConn.on('open',()=>{clearTimeout(to);hostConn.send({t:'hi',name:myName})});
 hostConn.on('data',clientData);
 hostConn.on('close',()=>{state='intro';showMsg('방장과 연결이 끊겼어요.',true)})});
