@@ -7,6 +7,14 @@
 <meta name="description" content="탑정호 둘레길에서 친구들과 함께 달리는 3D 러닝 레이스. 초대 링크로 방에 모여 펀치, 물풍선, 똥, 부스터로 경쟁하세요.">
 <meta property="og:title" content="탑정호 둘레길 런 — 같이 달리자!">
 <meta property="og:description" content="초대 링크를 누르면 바로 같은 방에서 레이스 시작">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#27306e">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="탑정호 런">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -558,6 +566,7 @@ tgUpd();hud();drawMap();renderer.render(scene,cam);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 const hc=normCode(new URLSearchParams(location.search).get('room'))||normCode(location.hash.replace('#',''));
 if(hc)showJoin(hc);else showMenu();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
 </body>
