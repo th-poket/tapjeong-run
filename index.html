@@ -95,7 +95,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .go.alt{background:#1d2148}
 .go.lite{background:#eceef7;color:#1d2148}
 .go:disabled{opacity:.5}
-.code{font:44px/1 'Black Han Sans',sans-serif;letter-spacing:.06em;color:var(--acc);margin:0 0 6px}
+.card .code{font:44px/1 'Black Han Sans',sans-serif;letter-spacing:.06em;color:var(--acc);margin:0 0 6px}
 .link{font-size:13px;background:#f1f2f8;border-radius:10px;padding:8px 10px;margin:0 0 10px;overflow-wrap:anywhere}
 .res{display:grid;gap:6px;margin:0 0 14px}
 .res div{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;background:#f1f2f8;font-weight:700}
@@ -457,17 +457,22 @@ const HOWTO=`<details><summary>조작법 보기</summary><ul>
 const nameField=()=>`<label>내 이름<input id="nm" maxlength="8" value="${esc(myName)}" autocomplete="off"></label>`;
 function readName(){const e=$('nm');if(e){myName=cleanName(e.value);store.set('tj-name',myName)}}
 function showMenu(){show(`<h1>탑정호 <em>둘레길 런</em></h1><p>탑정호 데크길 2바퀴. 친구들과 치고, 던지고, 싸고, 먼저 들어오면 이깁니다.</p>${nameField()}${lapPicker()}
-<button class="go" id="mkroom">방 만들고 친구 초대</button><button class="go alt" id="solo">혼자 달리기 (AI 9명)</button>${HOWTO}`,'menu');
-bindLaps();$('mkroom').onclick=()=>{readName();audio();startHost()};$('solo').onclick=()=>{readName();audio();startSolo()}}
+<button class="go" id="mkroom">방 만들고 친구 초대</button>
+<label>친구 방에 들어가기<input id="rc" maxlength="8" placeholder="방 코드 5글자" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="go" id="joincode">방 코드로 참가</button>
+<button class="go alt" id="solo">혼자 달리기 (AI 9명)</button>${HOWTO}`,'menu');
+bindLaps();$('mkroom').onclick=()=>{readName();audio();startHost()};$('solo').onclick=()=>{readName();audio();startSolo()};
+const jc=()=>{const c=normCode($('rc').value);if(!c){toast('방 코드를 확인해 주세요','#ffd166');$('rc').focus();return}readName();audio();startJoin(c)};
+$('joincode').onclick=jc;$('rc').onkeydown=e=>{if(e.key==='Enter')jc()}}
+function normCode(v){const c=String(v||'').replace(/[^a-z0-9]/gi,'').toLowerCase();return/^[a-z0-9]{4,8}$/.test(c)?c:''}
 function showJoin(c){show(`<h1>탑정호 <em>둘레길 런</em></h1><p>친구가 보낸 방 <b>${esc(c)}</b>에 초대받았어요.</p>${nameField()}<button class="go" id="join">참가하기</button><button class="go lite" id="home">처음 화면</button>${HOWTO}`,'join');
 $('join').onclick=()=>{readName();audio();startJoin(c)};$('home').onclick=goHome}
 function showMsg(t,back){show(`<h1>탑정호 <em>둘레길 런</em></h1><p>${esc(t)}</p>${back?'<button class="go lite" id="home">처음 화면</button>':''}`,'msg');if(back)$('home').onclick=goHome}
-function goHome(){location.href=location.pathname+location.search}
-const inviteLink=()=>location.origin+location.pathname+location.search+'#'+code;
+function goHome(){location.href=location.pathname}
+const inviteLink=()=>location.origin+location.pathname+'?room='+code;
 function showLobby(){const host=mode==='host';const n=lobby.length;
 const list=lobby.map((p,i)=>`<div class="${(host?i===0:p.name===myName)?'me':''}"><span>${i+1}. ${esc(p.name||p)}</span><i>${i===0?'방장':'참가'}</i></div>`).join('');
 show(`<h1>대기실</h1><p class="code">${esc(code.toUpperCase())}</p>
-${host?`<div class="link" id="lk">${esc(inviteLink())}</div><button class="go alt" id="share">초대 링크 보내기</button>`:''}
+${host?`<p>친구에게 위 <b>방 코드</b>를 알려 주거나 초대 링크를 보내세요. 친구는 게임 첫 화면에서 코드를 입력하면 돼요.</p><div class="link" id="lk">${esc(inviteLink())}</div><button class="go alt" id="share">초대 링크 보내기</button>`:''}
 ${host?lapPicker():`<p><b>${LAPS}바퀴</b> 경주</p>`}<div class="res">${list}</div><small>지금 ${n}명 · 빈자리 ${Math.max(0,MAXP-n)}개는 AI(민호·상우·대현·태엽·성빈 등)가 채워요. 최대 ${MAXP}명.</small>
 ${host?'<button class="go" id="gogo">출발!</button>':'<p><b>방장이 출발을 누르면 시작돼요.</b></p>'}<button class="go lite" id="home">나가기</button>`,'lobby');
 $('home').onclick=goHome;
@@ -551,8 +556,8 @@ if(P&&P.fin!==null&&!resShown){resT+=dt;if(resT>1.4){resShown=true;if(best===nul
 if(screen==='results'){resTick-=dt;if(resTick<=0){resTick=1;const k=finish.map(r=>r.i).join(',');if(k!==resKey){resKey=k;const y=$('ov').scrollTop;showResults();$('ov').scrollTop=y}}}
 tgUpd();hud();drawMap();renderer.render(scene,cam);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
-const hc=location.hash.replace('#','').trim().toLowerCase();
-if(/^[a-z0-9]{4,8}$/.test(hc))showJoin(hc);else showMenu();
+const hc=normCode(new URLSearchParams(location.search).get('room'))||normCode(location.hash.replace('#',''));
+if(hc)showJoin(hc);else showMenu();
 }
 </script>
 </body>
